@@ -77,3 +77,6 @@ target/doc/
 # Temporary files
 tmp/
 temp/
+
+# The vendored AccessKit Android adapter ships its prebuilt helper classes.
+!vendor/accesskit_android/classes.dex
