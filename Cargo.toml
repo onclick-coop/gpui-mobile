@@ -77,6 +77,8 @@ core-graphics       = "0.24"
 core-text           = "=21.0.0"
 uuid                = { version = "1", features = ["v4", "v5"] }
 block2              = "0.6"
+accesskit           = "0.24.1"
+accesskit_ios       = "0.1.2"
 
 # wgpu renderer (Metal backend on iOS/Android)
 gpui_wgpu = { package = "gpui-pre-wgpu", version = "=0.3.12", features = ["font-kit"] }
@@ -101,6 +103,9 @@ libc        = "0.2"
 ndk         = { version = "0.9", features = ["nativewindow"] }
 ndk-context = "0.1"
 ndk-sys     = "0.6"
+accesskit         = "0.24.1"
+accesskit_android = { path = "vendor/accesskit_android", features = ["embedded-dex"] }
+jni_21            = { package = "jni", version = "0.21" }
 
 # Activity glue layer
 android-activity = { version = "0.6", features = ["native-activity"] }

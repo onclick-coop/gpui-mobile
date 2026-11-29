@@ -638,6 +638,7 @@ pub(crate) struct IosWindow {
     /// `request_frame` callback) can acquire a mutable reference without
     /// conflicting with the outer `&self` borrow.
     renderer: Mutex<Option<WgpuRenderer>>,
+    a11y_adapter: RefCell<Option<accesskit_ios::SubclassingAdapter>>,
 }
 
 // Required for raw_window_handle
@@ -775,6 +776,7 @@ impl IosWindow {
                 fling_guard: RefCell::new(FlingGuard::new()),
                 last_pinch_scale: Cell::new(None),
                 renderer: Mutex::new(None),
+                a11y_adapter: RefCell::new(None),
             };
 
             // Create the wgpu renderer using the Metal backend.
@@ -1652,6 +1654,19 @@ impl PlatformWindow for IosWindow {
 
     fn update_ime_position(&self, _bounds: Bounds<Pixels>) {
         // iOS handles IME positioning automatically
+    }
+
+    fn a11y_init(&self, callbacks: gpui::A11yCallbacks) {
+        // SAFETY: `self.view` is the live GPUI view, retained by the window,
+        // and GPUI calls this on the main thread.
+        let adapter = unsafe { super::accessibility::create_adapter(self.view.cast(), callbacks) };
+        *self.a11y_adapter.borrow_mut() = Some(adapter);
+    }
+
+    fn a11y_tree_update(&self, tree_update: accesskit::TreeUpdate) {
+        if let Some(adapter) = self.a11y_adapter.borrow().as_ref() {
+            super::accessibility::update(adapter, tree_update);
+        }
     }
 }
 

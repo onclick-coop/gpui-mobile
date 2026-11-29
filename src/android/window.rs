@@ -1284,6 +1284,7 @@ pub struct AndroidPlatformWindow {
     ime_input_callback:
         Arc<Mutex<Box<dyn FnMut(gpui::PlatformInput) -> DispatchEventResult + Send>>>,
     title: String,
+    a11y_adapter: RefCell<Option<accesskit_android::InjectingAdapter>>,
 }
 
 impl AndroidPlatformWindow {
@@ -1295,6 +1296,7 @@ impl AndroidPlatformWindow {
             input_handler: Rc::new(RefCell::new(None)),
             ime_input_callback: Arc::new(Mutex::new(Box::new(|_| DispatchEventResult::default()))),
             title: String::new(),
+            a11y_adapter: RefCell::new(None),
         }
     }
 
@@ -1790,6 +1792,19 @@ impl PlatformWindow for AndroidPlatformWindow {
 
     fn gpu_specs(&self) -> Option<GpuSpecs> {
         self.window.gpu_specs()
+    }
+
+    fn a11y_init(&self, callbacks: gpui::A11yCallbacks) {
+        match super::accessibility::create_adapter(callbacks) {
+            Ok(adapter) => *self.a11y_adapter.borrow_mut() = Some(adapter),
+            Err(error) => log::error!("accessibility adapter unavailable: {error}"),
+        }
+    }
+
+    fn a11y_tree_update(&self, tree_update: accesskit::TreeUpdate) {
+        if let Some(adapter) = self.a11y_adapter.borrow_mut().as_mut() {
+            adapter.update_if_active(|| tree_update);
+        }
     }
 
     fn update_ime_position(&self, bounds: gpui::Bounds<gpui::Pixels>) {
