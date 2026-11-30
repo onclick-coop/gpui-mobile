@@ -5,29 +5,20 @@
 //! nodes as virtual views. GPUI builds node bounds in physical pixels relative
 //! to the window, which matches the decor view's coordinate space.
 
-use accesskit::{ActionHandler, ActionRequest, ActivationHandler, TreeUpdate};
+use crate::a11y_bridge::{A11yAdapter, Handlers};
+use accesskit::TreeUpdate;
 use accesskit_android::InjectingAdapter;
 use jni_21::objects::JObject;
 use jni_21::JavaVM;
 
-struct Activation(Box<dyn Fn() -> Option<TreeUpdate> + Send>);
-
-impl ActivationHandler for Activation {
-    fn request_initial_tree(&mut self) -> Option<TreeUpdate> {
-        (self.0)()
-    }
-}
-
-struct Action(Box<dyn Fn(ActionRequest) + Send>);
-
-impl ActionHandler for Action {
-    fn do_action(&mut self, request: ActionRequest) {
-        (self.0)(request);
+impl A11yAdapter for InjectingAdapter {
+    fn update_if_active(&mut self, update: TreeUpdate) {
+        InjectingAdapter::update_if_active(self, || update);
     }
 }
 
 /// Creates an adapter on the current activity's decor view.
-pub(crate) fn create_adapter(callbacks: gpui::A11yCallbacks) -> Result<InjectingAdapter, String> {
+pub(crate) fn create_adapter(handlers: Handlers) -> Result<InjectingAdapter, String> {
     let vm_ptr = super::jni::java_vm();
     let activity_ptr = super::jni::activity_as_ptr();
     if vm_ptr.is_null() || activity_ptr.is_null() {
@@ -51,11 +42,8 @@ pub(crate) fn create_adapter(callbacks: gpui::A11yCallbacks) -> Result<Injecting
         .and_then(|value| value.l())
         .map_err(|e| e.to_string())?;
     // Deactivation has no Android counterpart: the delegate stays installed.
-    let adapter = InjectingAdapter::new(
-        &mut env,
-        &decor_view,
-        Activation(callbacks.activation),
-        Action(callbacks.action),
-    );
+    drop(handlers.deactivation);
+    let adapter =
+        InjectingAdapter::new(&mut env, &decor_view, handlers.activation, handlers.action);
     Ok(adapter)
 }

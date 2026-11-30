@@ -71,6 +71,8 @@ pub use gpui;
 
 // ── shared modules ───────────────────────────────────────────────────────────
 
+#[cfg_attr(not(any(target_os = "ios", target_os = "android")), allow(dead_code))]
+pub(crate) mod a11y_bridge;
 pub mod components;
 #[cfg_attr(not(any(target_os = "ios", target_os = "android")), allow(dead_code))]
 pub(crate) mod fling_guard;
