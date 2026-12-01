@@ -514,6 +514,29 @@ thread_local! {
     };
 }
 
+/// The app's asset source, which [`run_app`] gives the `Application` it creates, since GPUI
+/// takes an asset source only when the application is built.
+static ASSET_SOURCE: OnceLock<Box<dyn gpui::AssetSource>> = OnceLock::new();
+
+/// Registers the app's assets (icons, images) before [`run_app`] builds the application;
+/// without one, `svg()` and `img()` find nothing to load.
+pub fn set_asset_source(source: impl gpui::AssetSource) {
+    let _ = ASSET_SOURCE.set(Box::new(source));
+}
+
+/// Forwards to the registered asset source.
+struct RegisteredAssets(&'static dyn gpui::AssetSource);
+
+impl gpui::AssetSource for RegisteredAssets {
+    fn load(&self, path: &str) -> gpui::Result<Option<std::borrow::Cow<'static, [u8]>>> {
+        self.0.load(path)
+    }
+
+    fn list(&self, path: &str) -> gpui::Result<Vec<gpui::SharedString>> {
+        self.0.list(path)
+    }
+}
+
 /// Register a callback that will be invoked inside `Application::run`.
 ///
 /// This must be called **before** [`run_app`] so that the run-loop
@@ -564,7 +587,11 @@ pub fn run_app() {
     }
 
     let platform = Rc::new(super::IosPlatform::new());
-    let application = Application::with_platform(platform).run_embedded(|cx: &mut App| {
+    let mut application = Application::with_platform(platform);
+    if let Some(source) = ASSET_SOURCE.get() {
+        application = application.with_assets(RegisteredAssets(source.as_ref()));
+    }
+    let application = application.run_embedded(|cx: &mut App| {
         if let Some(cb) = take_app_callback() {
             log::info!("GPUI iOS: Invoking user-provided app callback");
             cb(cx);
