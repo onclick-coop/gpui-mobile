@@ -50,18 +50,30 @@ fn new_event<'local>(
 }
 
 fn send_completed_event(env: &mut JNIEnv, host: &JObject, event: JObject) {
-    let parent = env
+    // onclick fork: a host without a parent yet, or one the framework refuses the event for,
+    // drops the event instead of aborting the app; upstream unwrapped the Java exception.
+    let parent = match env
         .call_method(host, "getParent", "()Landroid/view/ViewParent;", &[])
-        .unwrap()
-        .l()
-        .unwrap();
-    env.call_method(
-        &parent,
-        "requestSendAccessibilityEvent",
-        "(Landroid/view/View;Landroid/view/accessibility/AccessibilityEvent;)Z",
-        &[host.into(), (&event).into()],
-    )
-    .unwrap();
+        .and_then(|parent| parent.l())
+    {
+        Ok(parent) if !parent.is_null() => parent,
+        _ => {
+            let _ = env.exception_clear();
+            return;
+        }
+    };
+    if env
+        .call_method(
+            &parent,
+            "requestSendAccessibilityEvent",
+            "(Landroid/view/View;Landroid/view/accessibility/AccessibilityEvent;)Z",
+            &[host.into(), (&event).into()],
+        )
+        .is_err()
+    {
+        let _ = env.exception_describe();
+        let _ = env.exception_clear();
+    }
 }
 
 fn send_simple_event(env: &mut JNIEnv, host: &JObject, virtual_view_id: jint, event_type: jint) {
