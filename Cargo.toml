@@ -78,7 +78,9 @@ core-graphics       = "0.24"
 core-text           = "=21.0.0"
 uuid                = { version = "1", features = ["v4", "v5"] }
 block2              = "0.6"
-accesskit_ios       = "0.1.2"
+# Vendored with one change to its filter: a node that only takes focus stays a container
+# for the elements it holds (see vendor/accesskit_ios/src/filters.rs).
+accesskit_ios       = { path = "vendor/accesskit_ios" }
 
 # wgpu renderer (Metal backend on iOS/Android)
 gpui_wgpu = { package = "gpui-pre-wgpu", version = "=0.3.12", features = ["font-kit"] }
